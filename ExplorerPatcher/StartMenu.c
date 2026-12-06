@@ -595,7 +595,16 @@ static HRESULT STDMETHODCALLTYPE WindowsUdk_UI_Shell_ITaskbarSettings_GetLocatio
     HWND hwndTray = FindWindowW(L"Shell_TrayWnd", NULL);
     if (hwndTray)
     {
-        *pLocation = (DWORD)SendMessageW(hwndTray, WM_USER + 0x1CA, 5, 0); // -> TrayUI::_HandleTrayPrivateSettingMessage()
+        DWORD_PTR dwResult = 3;
+        if (GetWindowThreadProcessId(hwndTray, NULL) == GetCurrentThreadId())
+        {
+            dwResult = (DWORD_PTR)SendMessageW(hwndTray, WM_USER + 0x1CA, 5, 0); // -> TrayUI::_HandleTrayPrivateSettingMessage()
+        }
+        else if (!SendMessageTimeoutW(hwndTray, WM_USER + 0x1CA, 5, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 100, &dwResult))
+        {
+            dwResult = 3; // Bottom fallback to prevent cross-thread Bamo deadlock
+        }
+        *pLocation = (DWORD)dwResult;
     }
     else
     {
